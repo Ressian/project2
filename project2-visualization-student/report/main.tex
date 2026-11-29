@@ -1,0 +1,296 @@
+% ============================================================
+%  深圳大学实验报告（基于 Experiment-Report-Template-SZU 模板）
+%  项目：基于 Matplotlib 的鸢尾花分类器可视化 (Project 2)
+%  编译方式：XeLaTeX
+% ============================================================
+
+\documentclass[a4paper,12pt]{article}
+
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\setCJKmainfont{Noto Serif CJK SC}
+
+\usepackage{geometry}
+\geometry{left=1in, right=1in, top=1in, bottom=1in}
+
+\usepackage{longtable}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\usepackage{verbatim}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{booktabs}
+
+\fancyhf{}
+\fancyhead[C]{}
+\fancyhead[R]{}
+
+\begin{document}
+
+% ============================================================
+% 封面
+% ============================================================
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    \Huge{\textbf{深 \ 圳 \ 大 \ 学 \ 实 \ 验  \ 报 \ 告}}\\[1.5cm]
+
+    {\Large\textbf{课程名称}\quad\underline{\makebox[8cm][c]{Python程序设计}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{项目名称}}
+\underline{\makebox[8cm][c]{分类器可视化}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{学 \quad \quad 院}}
+\underline{\makebox[8cm][c]{人工智能学院}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{专 \quad \quad 业}}
+\underline{\makebox[8cm][c]{}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{指导教师}}
+\underline{\makebox[8cm][c]{舒婷}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{报 \quad 告 \quad 人}}
+\underline{\makebox[3cm][c]{}}
+\hspace{0.5cm}
+\textbf{学号}
+\underline{\makebox[3cm][c]{}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{实验时间}}
+\underline{\makebox[8cm][c]{2026年11月}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{提交时间}}
+\underline{\makebox[8cm][c]{2026年11月}}}\\[1.5cm]
+
+    \vfill
+    \Large{\textbf{教务处制}}
+\end{titlepage}
+
+\newpage
+
+% ============================================================
+% 一、Objectives
+% ============================================================
+\section{实验目的（Objectives）}
+
+本实验使用 Matplotlib 对鸢尾花（Iris）分类器的预测行为进行可视化，目标是回答以下问题：
+
+\begin{enumerate}
+    \item 在二维特征空间（花瓣长 $x_3$、花瓣宽 $x_4$）中，比较逻辑回归与随机森林两种分类器的决策区域与类别概率分布，理解线性模型与树模型决策边界的差异。
+    \item 在三维特征空间（花萼宽 $x_2$、花瓣长 $x_3$、花瓣宽 $x_4$）中，绘制二分类模型的 $P(\text{virginica})=0.5$ 决策平面与概率探针，理解三维空间中“边界”与“置信度”的几何含义。
+    \item 完成一个自选扩展：回放训练过程中保存的权重 $(W,b)$，观察决策区域随 epoch 的演化，把抽象的梯度下降过程翻译为可见的边界移动。
+    \item 通过“固定输入、只变模型”的对照设计，训练自己把可视化结果与实际分类性能（验证准确率）联系起来的能力。
+\end{enumerate}
+
+课程提供的 \texttt{main.py} 完成了数据加载、切分、标准化、模型拟合与预测网格计算；\texttt{tasks.py} 中的四个必需绘图函数与一个可选扩展钩子由本人补全。评分构成为代码 30\% + 报告 70\%。
+
+% ============================================================
+% 二、Overview
+% ============================================================
+\section{方案概述（Overview）}
+
+本项目的核心思想是“拟合与绘图分离”：\texttt{main.py} 负责计算，\texttt{tasks.py} 只负责把已有的计算结果画出来。
+
+\begin{enumerate}
+    \item[数据] Iris 数据集共 150 朵花，三个品种：setosa(0)、versicolor(1)、virginica(2)。二维部分取花瓣长 $x_3$、花瓣宽 $x_4$（单位 cm）；三维部分取花萼宽 $x_2$、花瓣长 $x_3$、花瓣宽 $x_4$。
+    \item[切分] 按 30\% 分层切分，105 朵训练、45 朵验证，随机种子 42。标准化器 \texttt{StandardScaler} 只在训练集上拟合，再复用于验证集与探针网格。
+    \item[模型] 二维部分拟合 \texttt{LogisticRegression(max\_iter=500)} 与 \texttt{RandomForestClassifier(n\_estimators=100)}；三维部分在原始厘米单位上拟合二分类 \texttt{LogisticRegression}，仅用 100 朵非 setosa 花，\texttt{classes\_=[1,2]}。
+    \item[网格] 在 $160\times120$ 的网格上用 \texttt{np.meshgrid} 生成探针坐标，经 \texttt{np.c\_[...ravel()]} 摊平为 19200 行输入模型，得到类别判定 \texttt{region} 与概率 \texttt{probabilities}（形状 $120\times160\times3$）。
+    \item[绘图] 四个函数分别绘制决策区域、类别概率、三维决策平面、三维概率；扩展钩子 \texttt{draw\_frame} 回放保存状态。\texttt{main.py} 依次调用并保存 6 张核心 PNG，遇到 \texttt{NotImplementedError} 则打印 TODO 并跳过。
+\end{enumerate}
+
+关键数据对象的含义（这是贯穿全部绘图的基础）：
+
+\begin{itemize}
+    \item $X$：真实花朵的测量值（150 行，每行两个特征）；$y$：真实品种标签（0/1/2），与 $X$ 一一对应。
+    \item \texttt{xx}/\texttt{yy}：假想位置的探针坐标网格（各 $120\times160$）；\texttt{grid}：摊平后的探针清单（$19200\times2$）。
+    \item \texttt{region}：模型对每个探针的类别判定（0/1/2），是“预测答案”。
+    \item \texttt{probabilities}：三个类别各自的概率（$120\times160\times3$），是“答案的可信程度”；$[$..., 2$]$ 为 virginica。
+\end{itemize}
+
+% ============================================================
+% 三、Implementations
+% ============================================================
+\section{实现细节（Implementations）}
+
+\subsection{Task 1：二维决策区域与概率图}
+
+\texttt{plot\_regions(ax, xx, yy, region, X, y)} 用 \texttt{contourf} 把 \texttt{region} 铺成彩色背景，再用 \texttt{scatter} 叠加真实花朵，坐标轴标注花瓣长/宽及 cm 单位。\texttt{ax} 是 \texttt{main.py} 通过 \texttt{plt.subplots()} 创建、经 \texttt{lambda} 形参和 \texttt{draw(ax)} 传进来的 Axes 画笔，绘图函数只接收和使用它。
+
+一个关键设计是 \texttt{levels} 与 \texttt{BoundaryNorm} 的边界取值。类别值是离散整数 0/1/2，\texttt{contourf} 填充的是“相邻两个边界之间”的区域，$N$ 个边界只能产生 $N-1$ 个色块。若写 \texttt{levels=[0,1,2]}，只能切出两个区间、少一类，且类别 0 与 2 恰好压在边界线上显示异常。改用半整数边界 $[-0.5,0.5,1.5,2.5]$（本项目用等价的 $[-0.1,0.1,1.1,2.1]$），三个整数类别分别落在三个区间正中央，与 \texttt{ListedColormap} 的三种颜色一一对应。通用规律：$K$ 个整数类别需要 $K+1$ 个边界。
+
+\texttt{plot\_probabilities(axes, xx, yy, probabilities, class\_names)} 接收 \texttt{plt.subplots(1,3)} 返回的三个 Axes，每个面板画一个类别的概率。这里用 \texttt{Normalize(0,1)} 把色标锁死在 0--1——若不固定，matplotlib 会按每个面板自身的 min/max 自动拉伸，导致三张图颜色不可比。每个面板用 \texttt{ax.figure.colorbar(im, ax=ax)} 生成颜色条（函数签名没有传 \texttt{fig}，而 \texttt{ax.figure} 可直接拿到画布）。\texttt{contourf} 与 \texttt{scatter} 必须共用同一套 \texttt{cmap/norm}，否则点的颜色与背景类别对不上，就无法讨论误分。
+
+\subsection{Task 2：三维决策平面}
+
+\texttt{plot\_boundary\_3d(ax, model, X, y)} 在三维空间画观测点与 $P(\text{virginica})=0.5$ 的线性决策面。逻辑回归的判别函数为
+
+\begin{equation}
+w_2 x_2 + w_3 x_3 + w_4 x_4 + b = 0
+\end{equation}
+
+解出 $x_4 = -(w_2 x_2 + w_3 x_3 + b)/w_4$，代入 \texttt{ax.plot\_surface} 即得平面。三个权重取自 \texttt{model.coef\_[0]}、偏置取自 \texttt{model.intercept\_[0]}。该模型在原始厘米单位上训练，因此探针也必须用原始单位，不能标准化。观测点按真实类别分色叠加，三个坐标轴分别标注 $x_2$ sepal width、$x_3$ petal length、$x_4$ petal width（cm）。
+
+\subsection{Task 3：三维概率图与报错处理}
+
+\texttt{plot\_probability\_3d(ax, model, X, y)} 在 $11\times15\times11=1815$ 个三维探针上用 \texttt{model.predict\_proba} 查询 virginica 概率，按概率着色的散点叠加在 Task 2 的平面上，色标固定 0--1。
+
+实现过程中遇到并解决了以下问题：
+
+\begin{enumerate}
+    \item \texttt{TypeError: scatter() missing 1 required positional argument: 'ys'}：三维 \texttt{scatter} 必须显式接收三个坐标数组 \texttt{xs, ys, zs}，不能把 $(N,3)$ 矩阵用 \texttt{.T} 一次性传入。解决：拆成 \texttt{ax.scatter(g2.ravel(), g3.ravel(), g4.ravel(), ...)}。
+    \item 概率列索引混淆：三维二分类模型 \texttt{classes\_=[1,2]}，virginica 是第 1 列，故取 \texttt{p[:, 1]}；若误用 Task 1 三分类的索引 2 会直接越界。
+    \item \texttt{Glyph ... missing from DejaVu Sans} 字体警告：原因是图中出现中文字符，默认字体不含该字形。解决：全部标签改用英文（更适配英文作业），需要中文时可配置中文字体。
+    \item 色条与图例位置：\texttt{plt.colorbar(im, ax=ax, pad=0.12)} 的 \texttt{pad} 越大色条越靠右，\texttt{shrink} 控制高度；\texttt{ax.legend(loc="upper left", bbox\_to\_anchor=(0,1.08))} 中 y 大于 1 表示移到绘图区上方，并配合 \texttt{fig.subplots\_adjust(top=0.85)} 预留空白，防止图例被截断。
+\end{enumerate}
+
+\subsection{Task 4：Learning Replay 扩展}
+
+Task 4 提供两个方向——“边界与概率组合图”与“学习回放”。由于 Task 3 已经把决策平面与概率探针叠加在一张图里，本实验选择第二个方向 \textbf{Learning Replay}：固定输入与花朵，回放训练时保存的 $(W,b)$，观察决策区域随 epoch 的变化。
+
+实现使用 \texttt{data/learning\_states.npz}（\texttt{weights} 形状 $301\times2\times3$、\texttt{biases} 形状 $301\times3$，对应 301 个 epoch）与 \texttt{data/learning\_history.csv}（\texttt{epoch, train\_accuracy, val\_accuracy}）。\texttt{draw\_frame(ax, state, grid, shape, X, y)} 的三个关键参数来源如下：
+
+\begin{itemize}
+    \item \texttt{state}：从第 $e$ 行取出的 $(\texttt{weights}[e], \texttt{biases}[e])$，即模型在那一刻的参数快照，打包成元组传入。
+    \item \texttt{grid}：$160\times120$ 网格摊平并经训练集 scaler 标准化后的 $19200\times2$ 探针。npz 中的 $(W,b)$ 是在标准化特征上训练的，故必须自行 \texttt{scaler.transform}，否则区域整体错位。
+    \item \texttt{shape}：$xx.shape=(120,160)$，把 19200 个一维类别预测折回二维图。\texttt{grid} 负责喂给模型，\texttt{shape} 负责还原成图，二者是天生一对。
+\end{itemize}
+
+核心计算为 \texttt{classes = (grid @ w + b).argmax(axis=1).reshape(shape)}，与任务书第 3 页一致。每个 epoch 只替换 \texttt{state}，\texttt{grid/shape/X/y} 全程不变——把输入、真实花朵、网格布局全部锁死，画面变化就只能归因于参数更新。
+
+动画由 \texttt{matplotlib.animation.FuncAnimation} 生成：\texttt{frames}=[0,5,...,300] 共 61 帧（每 5 个 epoch 取一帧），每帧调用 \texttt{update(ep)}，先用 \texttt{ax.clear()} 擦掉上一帧（否则内容叠加成糊状），再用当前 $(W,b)$ 重画 \texttt{draw\_frame} 并写入标题；最后用 \texttt{PillowWriter(fps=12)} 编码成 GIF。画布只有一个 figure 和一个 ax，反复擦写而非保存 61 张图，因此文件很小。
+
+排错记录：最初写成 \texttt{plot\_regions(ax, classes, xx, yy, X, y)}，参数整体左移一位——\texttt{classes} 被当成坐标 \texttt{xx}，\texttt{xx} 被当成 \texttt{yy}，\texttt{yy} 被当成 \texttt{region}。代码能运行不报错，但画出的 x 轴变成 0--2、散点被裁、背景区域错乱。修正为 \texttt{plot\_regions(ax, xx, yy, classes, X, y)} 后恢复正常。此外 \texttt{plot\_regions} 内部写死的“(cm)”单位标签需要覆盖为“standardized”，因为回放坐标是标准化值而非厘米。
+
+% ============================================================
+% 四、Results
+% ============================================================
+\section{实验结果（Results）}
+
+运行 \texttt{python main.py --completed} 的输出显示：logistic 验证准确率 0.9111，forest 验证准确率 0.9556，6 张图全部保存，“Unfinished plotting calls: 0”，退出码 0。
+
+\subsection{二维：决策区域对比}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.46\linewidth]{figs/logistic_regions.png}
+    \hfill
+    \includegraphics[width=0.46\linewidth]{figs/forest_regions.png}
+    \caption{Task 1 决策区域。左：逻辑回归，边界为平滑直线；右：随机森林，边界呈阶梯块状。散点颜色为真实类别，背景为预测类别。}
+\end{figure}
+
+\subsection{二维：类别概率图}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.46\linewidth]{figs/logistic_probabilities.png}
+    \hfill
+    \includegraphics[width=0.46\linewidth]{figs/forest_probabilities.png}
+    \caption{Task 1 三类概率图。每块面板对应一个品种，色标统一为 0--1；逻辑回归平滑渐变，随机森林块状分布。}
+\end{figure}
+
+\subsection{三维：决策平面与概率}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.46\linewidth]{figs/boundary_3d.png}
+    \hfill
+    \includegraphics[width=0.46\linewidth]{figs/probability_3d.png}
+    \caption{左（Task 2）：$P(\text{virginica})=0.5$ 灰色决策平面与两类实测花朵。右（Task 3）：按 $P(\text{virginica})$ 着色的 1815 个概率探针，叠加决策平面，直观呈现离边界远近与置信度变化。}
+\end{figure}
+
+\subsection{Task 4：学习回放}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figs/task4_replay_frames.png}
+    \caption{Learning Replay 的四个关键帧（epoch 0/15/75/300）。花朵位置固定，只有背景预测区域随参数更新而改变：从 epoch 0 的近乎错误分区，逐步旋转、收敛到 epoch 300 的清晰三类分区。坐标为标准化后的花瓣特征。}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figs/task4_accuracy_curve.png}
+    \caption{训练与验证准确率随 epoch 的变化。三个标注点分别为 epoch 0（26.7\%）、15（68.9\%）、300（91.1\%），与任务书给定数值一致，验证了回放数据与方法正确。}
+\end{figure}
+
+% ============================================================
+% 五、Discussion
+% ============================================================
+\section{讨论（Discussion）}
+
+\subsection{两种分类器的比较}
+
+逻辑回归的决策边界是线性的，在二维图中表现为平滑斜线，概率图呈连续渐变；随机森林由多棵决策树集成，边界是轴平行的阶梯状，概率图呈块状。在本数据集的划分下，随机森林验证准确率（95.6\%）高于逻辑回归（91.1\%），说明花瓣长/宽与品种之间的关系并非严格线性。但线性模型的可解释性更好——它给出了明确的 $w^\top x+b=0$ 平面，可以直接读出各特征的贡献方向与大小。
+
+\subsection{重叠与误分}
+
+两类鸢尾花（versicolor 与 virginica）在花瓣尺寸上存在重叠区域，图中可见个别 versicolor 花朵落在以 virginica 为主色的区域中。这正是散点颜色（真实类别 $y$）与背景颜色（预测类别 \texttt{region}）不一致之处，也是报告需要指出的“错误来源于类别重叠而非实现缺陷”。三分类中 setosa 与另外两类完全可分，因此决策区域图上它的区域干净且集中。
+
+\subsection{三维视图的几何解释}
+
+三维决策平面 $w_2 x_2 + w_3 x_3 + w_4 x_4 + b = 0$ 把空间劈成两半：一侧 $P(\text{virginica})>0.5$，另一侧 $<0.5$。概率探针的颜色在平面附近过渡最剧烈——离平面越远颜色越接近纯色（置信度高），越近越接近中间色（不确定）。这种“边界+概率”的组合视图把线性分类器的几何与置信度统一在一张图中。需注意三维模型使用的是原始厘米单位，与二维模型使用标准化单位不同，不能混用。
+
+\subsection{贡献与自检}
+
+本人独立完成了 \texttt{tasks.py} 中四个绘图函数与 Task 4 扩展的实现，包括：颜色映射与离散分箱、固定色标、三维平面方程推导、概率列索引核对、字体与图例位置调整、学习回放动画与一处参数顺序错误的排查。自检方式是 \texttt{main.py --completed}：只要任一必需函数仍抛 \texttt{NotImplementedError}，程序以退出码 1 失败；本次运行退出码为 0。环境方面，默认 Python 缺少 scikit-learn，实际使用依赖齐全的 Anaconda 环境（numpy 1.26 / matplotlib 3.9 / sklearn 1.6 / Pillow 11）。
+
+\subsection{Summary in English}
+
+This project visualizes how fitted classifiers predict on the Iris dataset. Task 1 compares logistic regression and random forest in the 2D petal space, showing smooth versus blocky decision regions and per-class probability maps on a fixed 0--1 scale. Tasks 2 and 3 draw the $P(\text{virginica})=0.5$ plane and color 3D probability probes to reveal confidence around the boundary. The chosen extension, \textit{Learning Replay}, replays the saved $(W,b)$ states at each epoch while keeping the input grid and flowers fixed; the changing regions make the training process visible and align with the accuracy curve (26.7\% at epoch 0, 68.9\% at 15, and 91.1\% at 300). The same input with a changing model isolates the effect of parameter updates, which is the key idea of this extension.
+
+\newpage
+
+% ============================================================
+% 批阅与成绩评定页
+% ============================================================
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[thick]
+    ($(current page.north west)+(2cm,-3cm)$)
+    rectangle
+    ($(current page.south east)+(-2cm,3.5cm)$);
+\end{tikzpicture}
+
+\vspace{1cm}
+
+\noindent \textbf{指导教师批阅意见：}
+\vspace{6cm}
+\hfill
+
+\vspace{1cm}
+
+\noindent \textbf{成绩评定：}
+\vspace{2cm}
+\hfill
+
+\vspace{1cm}
+
+\noindent
+\hfill
+\textbf{指导教师签字：}\quad\quad\quad\quad\quad\\[0.5cm]
+
+\hfill
+\textbf{年}\quad\quad
+\textbf{月}\quad\quad
+\textbf{日}\quad
+
+\vspace{1cm}
+
+\noindent \textbf{备注：}
+
+\begin{tikzpicture}[remember picture, overlay]
+  \node[
+    anchor=north west,
+    inner sep=0pt,
+    text width=\dimexpr\paperwidth-4cm\relax
+  ] at ($(current page.south west)+(2cm,3.1cm)$) {
+    \begin{minipage}{\dimexpr\paperwidth-4cm\relax}
+      \small
+      \noindent
+      \textbf{注：}\;1、报告内的项目或内容设置，可根据实际情况加以调整和补充。\\[0.2cm]
+      \phantom{\textbf{注：}\;}2、教师批改学生实验报告时间应在学生提交实验报告时间后 10 日内。
+    \end{minipage}
+  };
+\end{tikzpicture}
+
+\end{document}
