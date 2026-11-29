@@ -33,12 +33,12 @@ python main.py --completed     # 补全后：全通过则退出码 0
 ## 2. 数据与方法
 
 - **数据**：Iris 150 朵花，三类 setosa(0) / versicolor(1) / virginica(2)。
-- **二维特征**：花瓣长 $x_3$、花瓣宽 $x_4$（cm），`X[:,0]` 与 `X[:,1]`。
-- **三维特征**：花萼宽 $x_2$、花瓣长 $x_3$、花瓣宽 $x_4$，二分类模型只用 100 朵非 setosa 花，`classes_=[1,2]`。
+- **二维特征矩阵（数组）**：花瓣长 $x_3$、花瓣宽 $x_4$（cm），`X[:,0]` 与 `X[:,1]`。
+- **三维特征矩阵（数组）**：花萼宽 $x_2$、花瓣长 $x_3$、花瓣宽 $x_4$，二分类模型只用 100 朵非 setosa 花，`classes_=[1,2]`。
 - **切分**：30% 分层切分（105 训练 / 45 验证，随机种子 42）；`StandardScaler` 只在训练集拟合。
-- **探针网格**：`np.meshgrid(np.linspace(.6,7.3,160), np.linspace(-.1,2.8,120))` → `np.c_[xx.ravel(), yy.ravel()]` 摊平成 19200 行 → 模型预测 → `region`（120×160）与 `probabilities`（120×160×3）。
+- **探针网格（说白了就是输进来的矩阵）**：`np.meshgrid(np.linspace(.6,7.3,160), np.linspace(-.1,2.8,120))` → `np.c_[xx.ravel(), yy.ravel()]` 摊平成 19200 行 → 模型预测 → `region`（120×160）与 `probabilities`（120×160×3）。
 
-关键数据对象：`X` 是真实花朵、`y` 是真实标签、`xx/yy` 是假想位置、`grid` 是摊平的探针、`region` 是模型预测的类别、`probabilities` 是各类概率。`y`（散点颜色）= 已知答案，`region`（背景颜色）= 模型判断，二者不一致处即为误分或重叠区。
+关键数据对象（就是函数输入的参数是什么意思）：`X` 是真实花朵、`y` 是真实类型id(0,1,2)构成的矩阵、`xx/yy` 是长和宽分别广播出的120*160矩阵、`grid` 是摊平的模型矩阵、`region` 是模型预测的类别矩阵（120*160所有的长宽分布构成的可能性）、`probabilities` 是二分类模型中的概率矩阵。`y`（散点颜色）= 已知答案，`region`（背景颜色）= 模型判断，二者不一致处即为误分或重叠区。
 
 ---
 
@@ -54,9 +54,9 @@ python main.py --completed     # 补全后：全通过则退出码 0
 
 ### 3.1 为什么 `levels` 用半整数边界
 
-类别是离散整数 0/1/2，`contourf` 填的是“相邻边界之间”的区域，$N$ 个边界只产生 $N-1$ 个色块。用 `[0,1,2]` 只能切出两个区间、少一类，且端点类压在边界线上。改用 `[-0.5,0.5,1.5,2.5]`（本项目用等价的 `[-0.1,0.1,1.1,2.1]`），三个类别各落在一个区间正中，与 `ListedColormap` 三色一一对应。通用规律：$K$ 个整数类别需要 $K+1$ 个边界。
+类别是离散整数 0/1/2，`contourf` 填的是“相邻边界之间”的区域，$N$ 个边界只产生 $N-1$ 个色块。用 `[0,1,2]` 只能切出两个区间、少一类，且端点类压在边界线上。最好改用 `[-0.5,0.5,1.5,2.5]`（本人用等价的 `[-0.1,0.1,1.1,2.1]`），三个类别各落在一个区间正中，与 `ListedColormap` 三色一一对应。通用规律：$K$ 个整数类别需要 $K+1$ 个边界。
 
-### 3.2 颜色映射管线
+### 3.2 颜色映射
 
 数值 → `Normalize`（`vmin`→0、`vmax`→1，线性压缩）→ `Colormap`（查表成 RGB）→ `colorbar`（同一 norm+cmap 复制出的图例）。三类离散值用 `ListedColormap` + `BoundaryNorm`；概率连续值用 `Normalize(0,1)` + 密集 `levels`。`contourf` 与 `scatter` 必须共用同一套 `cmap/norm`，否则点色与背景类别对不上。概率图若不固定 0–1，各面板会按自身 min/max 拉伸，颜色不可比。
 
@@ -100,8 +100,6 @@ Task 4 可选“边界+概率组合图”或“学习回放”。由于 Task 3 �
 
 `report/figs/` 另含 `task4_replay_frames.png`（epoch 0/15/75/300 四帧对照）与 `task4_accuracy_curve.png`（准确率曲线，标注 0:26.7% / 15:68.9% / 300:91.1%，与任务书一致）。
 
-自检结果：`python main.py --completed` 输出 6 张图，`Unfinished plotting calls: 0`，退出码 0；logistic 验证准确率 0.9111，forest 0.9556。
-
 ---
 
 ## 5. 文件说明
@@ -111,11 +109,11 @@ Task 4 可选“边界+概率组合图”或“学习回放”。由于 Task 3 �
 - `data/learning_states.npz`、`data/learning_history.csv`：课程提供的保存状态与准确率历史。
 - `task-sources/Task-1..4.pdf`：课程讲义对应页面。
 - `outputs/`：6 张核心图。
-- `report/main.tex` + `report/figs/`：实验报告（基于 [SZU 模板](https://github.com/ChaoFan996/Experiment-Report-Template-SZU)，XeLaTeX 编译）。
+- `report/main.tex` + `report/figs/`：实验报告（基于 SZU 模板，XeLaTeX 编译）。
 
 ---
 
 ## 6. GitHub 与 Overleaf
 
 - 仓库地址：<https://github.com/Ressian/project2>
-- Overleaf：在 <https://cn.overleaf.com/> 新建项目 → Upload Project，上传本仓库 `report/` 目录的 zip（内含 `main.tex` 与 `figs/`），编译器选 **XeLaTeX**。
+- Overleaf：在 <hhttps://cn.overleaf.com/project/6b0c191370be3e83c9180a91/share#71ead43959593b4a197b31d22a6e7fce28baf67f7151deef> 
