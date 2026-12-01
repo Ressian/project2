@@ -38,7 +38,7 @@ python main.py --completed     # 补全后：全通过则退出码 0
 - **切分**：30% 分层切分（105 训练 / 45 验证，随机种子 42）；`StandardScaler` 只在训练集拟合。
 - **探针网格**：`np.meshgrid(np.linspace(.6,7.3,160), np.linspace(-.1,2.8,120))` → `np.c_[xx.ravel(), yy.ravel()]` 摊平成 19200 行 → 模型预测 → `region`（120×160）与 `probabilities`（120×160×3）。
 
-关键数据对象：`X` 是真实花朵、`y` 是真实标签、`xx/yy` 是假想位置、`grid` 是摊平的探针、`region` 是模型预测的类别、`probabilities` 是各类概率。`y`（散点颜色）= 已知答案，`region`（背景颜色）= 模型判断，二者不一致处即为误分或重叠区。
+关键数据对象：`X` 是真实花朵、`y` 是真实标签、`xx/yy` 是假想位置、`grid` 是摊平的矩阵、`region` 是模型预测的类别、`probabilities` 是各类概率。`y`（散点颜色）= 已知的花朵种类的花瓣矩阵数值分布，`region`（背景颜色）= 模型判断，二者不一致处即为误分或重叠区。
 
 ---
 
@@ -46,7 +46,7 @@ python main.py --completed     # 补全后：全通过则退出码 0
 
 | TODO | 函数 | 要点 |
 | --- | --- | --- |
-| A | `plot_regions` | `contourf` 铺类别区域 + `scatter` 叠加观测点；半整数边界分箱；轴标注 cm |
+| A | `plot_regions` | `contourf` 铺类别区域 + `scatter` 叠加观测点；半整数边界进行区分；轴标注 cm |
 | B | `plot_probabilities` | 每类一个子图；`Normalize(0,1)` 固定色标；`ax.figure.colorbar` |
 | C | `plot_boundary_3d` | 解 $w_2x_2+w_3x_3+w_4x_4+b=0$ 得平面；`plot_surface`；原始厘米单位 |
 | D | `plot_probability_3d` | 三维探针按 `p[:,1]` 着色；固定 0–1 色标；三轴标注 |
@@ -54,7 +54,7 @@ python main.py --completed     # 补全后：全通过则退出码 0
 
 ### 3.1 为什么 `levels` 用半整数边界
 
-类别是离散整数 0/1/2，`contourf` 填的是“相邻边界之间”的区域，$N$ 个边界只产生 $N-1$ 个色块。用 `[0,1,2]` 只能切出两个区间、少一类，且端点类压在边界线上。改用 `[-0.5,0.5,1.5,2.5]`（本项目用等价的 `[-0.1,0.1,1.1,2.1]`），三个类别各落在一个区间正中，与 `ListedColormap` 三色一一对应。通用规律：$K$ 个整数类别需要 $K+1$ 个边界。
+类别是离散整数 0/1/2，`contourf` 填的是“相邻边界之间”的区域，$N$ 个边界只产生 $N-1$ 个色块。用 `[0,1,2]` 只能切出两个区间、少一类，且端点类压在边界线上。最好改用 `[-0.5,0.5,1.5,2.5]`（本人用等价的 `[-0.1,0.1,1.1,2.1]`），三个类别各落在一个区间正中，与 `ListedColormap` 三色一一对应。通用规律：$K$ 个整数类别需要 $K+1$ 个边界。
 
 ### 3.2 颜色映射管线
 
@@ -64,7 +64,6 @@ python main.py --completed     # 补全后：全通过则退出码 0
 
 - `TypeError: scatter() missing 1 required positional argument: 'ys'`：3D `scatter` 必须显式接收 `xs, ys, zs` 三个坐标，不能把 `(N,3)` 矩阵用 `.T` 一次传入。解决：拆成三个 `ravel()`。
 - 概率列索引：二分类 `classes_=[1,2]`，virginica 是第 1 列 `p[:,1]`；三分类才是第 2 列 `probabilities[...,2]`。
-- `Glyph ... missing from DejaVu Sans`：标签含中文导致字体缺字形。解决：全部改英文标签（适配作业），或配置中文字体。
 - 样式：`plt.colorbar(..., pad=0.12)` 的 `pad` 越大色条越靠右、`shrink` 控高度；`ax.legend(loc="upper left", bbox_to_anchor=(0,1.08))` 的 y>1 把图例移到绘图区上方，配合 `fig.subplots_adjust(top=0.85)` 防止截断。
 
 ### 3.4 Task 4：Learning Replay
@@ -100,8 +99,6 @@ Task 4 可选“边界+概率组合图”或“学习回放”。由于 Task 3 �
 
 `report/figs/` 另含 `task4_replay_frames.png`（epoch 0/15/75/300 四帧对照）与 `task4_accuracy_curve.png`（准确率曲线，标注 0:26.7% / 15:68.9% / 300:91.1%，与任务书一致）。
 
-自检结果：`python main.py --completed` 输出 6 张图，`Unfinished plotting calls: 0`，退出码 0；logistic 验证准确率 0.9111，forest 0.9556。
-
 ---
 
 ## 5. 文件说明
@@ -111,11 +108,9 @@ Task 4 可选“边界+概率组合图”或“学习回放”。由于 Task 3 �
 - `data/learning_states.npz`、`data/learning_history.csv`：课程提供的保存状态与准确率历史。
 - `task-sources/Task-1..4.pdf`：课程讲义对应页面。
 - `outputs/`：6 张核心图。
-- `report/main.tex` + `report/figs/`：实验报告（基于 [SZU 模板](https://github.com/ChaoFan996/Experiment-Report-Template-SZU)，XeLaTeX 编译）。
-
 ---
 
 ## 6. GitHub 与 Overleaf
 
 - 仓库地址：<https://github.com/Ressian/project2>
-- Overleaf：在 <https://cn.overleaf.com/> 新建项目 → Upload Project，上传本仓库 `report/` 目录的 zip（内含 `main.tex` 与 `figs/`），编译器选 **XeLaTeX**。
+- Overleaf：<https://cn.overleaf.com/project/6b0c191370be3e83c9180a91/share#71ead43959593b4a197b31d22a6e7fce28baf67f7151deef>
