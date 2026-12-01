@@ -35,8 +35,8 @@ python main.py --completed     # 补全后：全通过则退出码 0
 - **数据**：Iris 150 朵花，三类 setosa(0) / versicolor(1) / virginica(2)。
 - **二维特征**：花瓣长 $x_3$、花瓣宽 $x_4$（cm），`X[:,0]` 与 `X[:,1]`。
 - **三维特征**：花萼宽 $x_2$、花瓣长 $x_3$、花瓣宽 $x_4$，二分类模型只用 100 朵非 setosa 花，`classes_=[1,2]`。
-- **切分**：30% 分层切分（105 训练 / 45 验证，随机种子 42）；`StandardScaler` 只在训练集拟合。
-- **探针网格**：`np.meshgrid(np.linspace(.6,7.3,160), np.linspace(-.1,2.8,120))` → `np.c_[xx.ravel(), yy.ravel()]` 摊平成 19200 行 → 模型预测 → `region`（120×160）与 `probabilities`（120×160×3）。
+- **切分（给好了的）**：30% 分层切分（105 训练 / 45 验证，随机种子 42）；`StandardScaler` 只在训练集拟合。
+- **探针网格(就是预测类别值数据的矩阵)**：`np.meshgrid(np.linspace(.6,7.3,160), np.linspace(-.1,2.8,120))` → `np.c_[xx.ravel(), yy.ravel()]` 摊平成 19200 行 → 模型预测 → `region`（120×160）与 `probabilities`（120×160×3）。
 
 关键数据对象：`X` 是真实花朵、`y` 是真实标签、`xx/yy` 是假想位置、`grid` 是摊平的矩阵、`region` 是模型预测的类别、`probabilities` 是各类概率。`y`（散点颜色）= 已知的花朵种类的花瓣矩阵数值分布，`region`（背景颜色）= 模型判断，二者不一致处即为误分或重叠区。
 
