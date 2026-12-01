@@ -48,7 +48,7 @@ python main.py --completed     # 补全后：全通过则退出码 0
 | --- | --- | --- |
 | A | `plot_regions` | `contourf` 铺类别区域 + `scatter` 叠加观测点；半整数边界进行区分；轴标注 cm |
 | B | `plot_probabilities` | 每类一个子图；`Normalize(0,1)` 固定色标；`ax.figure.colorbar` |
-| C | `plot_boundary_3d` | 解 $w_2x_2+w_3x_3+w_4x_4+b=0$ 得平面；`plot_surface`；原始厘米单位 |
+| C | `plot_boundary_3d` | 解 $w_2x_2+w_3x_3+w_4x_4+b=0$ 得平面（其实应该是解x4然后将其作为一个z轴数值矩阵参数放进函数中）；`plot_surface`；原始厘米单位 |
 | D | `plot_probability_3d` | 三维探针按 `p[:,1]` 着色；固定 0–1 色标；三轴标注 |
 | 扩展 | `draw_frame` | 回放保存的 $(W,b)$；`(grid @ w + b).argmax(1).reshape(shape)` |
 
@@ -56,7 +56,7 @@ python main.py --completed     # 补全后：全通过则退出码 0
 
 类别是离散整数 0/1/2，`contourf` 填的是“相邻边界之间”的区域，$N$ 个边界只产生 $N-1$ 个色块。用 `[0,1,2]` 只能切出两个区间、少一类，且端点类压在边界线上。最好改用 `[-0.5,0.5,1.5,2.5]`（本人用等价的 `[-0.1,0.1,1.1,2.1]`），三个类别各落在一个区间正中，与 `ListedColormap` 三色一一对应。通用规律：$K$ 个整数类别需要 $K+1$ 个边界。
 
-### 3.2 颜色映射管线
+### 3.2 颜色映射（说白了就是颜色名称数组如何渐变或者按照数值分配）
 
 数值 → `Normalize`（`vmin`→0、`vmax`→1，线性压缩）→ `Colormap`（查表成 RGB）→ `colorbar`（同一 norm+cmap 复制出的图例）。三类离散值用 `ListedColormap` + `BoundaryNorm`；概率连续值用 `Normalize(0,1)` + 密集 `levels`。`contourf` 与 `scatter` 必须共用同一套 `cmap/norm`，否则点色与背景类别对不上。概率图若不固定 0–1，各面板会按自身 min/max 拉伸，颜色不可比。
 
@@ -80,7 +80,7 @@ Task 4 可选“边界+概率组合图”或“学习回放”。由于 Task 3 �
 
 核心计算：`classes = (grid @ w + b).argmax(axis=1).reshape(shape)`。每帧只换 `state`，其余全部固定——把变化归因于参数更新。
 
-动画用 `FuncAnimation(fig, update, frames=[0,5,...,300], interval=90)`，每帧 `ax.clear()` 后重画，最后 `PillowWriter(fps=12)` 编码成 GIF（61 帧，约 4.9 秒）。
+动画用 `FuncAnimation(fig, update, frames=[0,5,...,300], interval=90)`，每帧 `ax.clear()` 后重画，最后 `PillowWriter(fps=12)` 编码成 GIF（61 帧，约 4.9 秒）。（这个没讲我用AI做的，动图确实不会做）
 
 排错记录：曾写成 `plot_regions(ax, classes, xx, yy, X, y)`，参数整体左移一位，代码不报错但图完全错乱（x 轴变 0–2、散点被裁、区域错误）。正确写法是 `plot_regions(ax, xx, yy, classes, X, y)`。此外 `plot_regions` 内写死的“(cm)”标签需覆盖为“standardized”，因为回放坐标是标准化值。
 
